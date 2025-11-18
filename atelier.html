@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ESP32 Weather Station</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f0f8ff;
+      padding: 20px;
+    }
+    h1 { color: #333; }
+    .sensor { font-size: 1.5em; margin: 10px 0; }
+    button {
+      font-size: 1.2em;
+      padding: 10px 20px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.off { background: #f44336; }
+  </style>
+</head>
+<body>
+  <h1>🌡 ESP32 Weather Station</h1>
+
+  <div class="sensor">Temperature: <span id="temp">--</span> °C</div>
+  <div class="sensor">Humidity: <span id="hum">--</span> %</div>
+
+  <button id="pumpBtn" onclick="togglePump()">Loading...</button>
+
+  <script>
+    // ----- Firebase Configuration -----
+    const firebaseConfig = {
+  apiKey: "AIzaSyA5eHHxQYy4kczcqHDMU7-zDAU-nDKVJ_Y",
+  authDomain: "atelier-esp-dht.firebaseapp.com",
+  databaseURL: "https://atelier-esp-dht-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "atelier-esp-dht",
+  storageBucket: "atelier-esp-dht.firebasestorage.app",
+  messagingSenderId: "681391975140",
+  appId: "1:681391975140:web:40907fc74d90e746b95af1",
+  measurementId: "G-K9RFE3VTSX"
+};
+
+    // ----- Database URLs -----
+    const WEATHER_URL = `${firebaseConfig.databaseURL}/weather.json?auth=${firebaseConfig.apiKey}`;
+    const PUMP_URL = `${firebaseConfig.databaseURL}/pump/state.json?auth=${firebaseConfig.apiKey}`;
+
+    // ----- Fetch and update sensor data -----
+    async function fetchData() {
+      try {
+        // Get weather data
+        let res = await fetch(WEATHER_URL);
+        let data = await res.json();
+        document.getElementById("temp").innerText = data.temperature.toFixed(1);
+        document.getElementById("hum").innerText = data.humidity.toFixed(1);
+
+        // Get pump state
+        let pumpRes = await fetch(PUMP_URL);
+        let pumpState = await pumpRes.json();
+        const btn = document.getElementById("pumpBtn");
+        btn.innerText = pumpState ? "Stop Pump" : "Start Pump";
+        btn.className = pumpState ? "off" : "";
+      } catch (e) {
+        console.error("Error fetching data:", e);
+      }
+    }
+
+    // ----- Toggle pump -----
+    async function togglePump() {
+      try {
+        let res = await fetch(PUMP_URL);
+        let state = await res.json();
+        let newState = state ? 0 : 1;
+
+        await fetch(`${firebaseConfig.databaseURL}/pump.json?auth=${firebaseConfig.apiKey}`, {
+          method: "PATCH",
+          body: JSON.stringify({ state: newState })
+        });
+
+        fetchData(); // Update button
+      } catch (e) {
+        console.error("Error toggling pump:", e);
+      }
+    }
+
+    // ----- Auto refresh every 2 seconds -----
+    setInterval(fetchData, 2000);
+    fetchData();
+  </script>
+</body>
+</html>
